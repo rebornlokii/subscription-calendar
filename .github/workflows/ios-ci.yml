@@ -83,6 +83,105 @@ jobs:
           CODE_SIGNING_REQUIRED=NO
           CODE_SIGN_IDENTITY=""
 
+  unsigned-ipa:
+    name: Unsigned iOS IPA
+    runs-on: macos-26
+    timeout-minutes: 35
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Select Xcode
+        run: |
+          set -euo pipefail
+          if [ -d /Applications/Xcode_26.6.app ]; then
+            sudo xcode-select -s /Applications/Xcode_26.6.app/Contents/Developer
+          fi
+          xcodebuild -version
+
+      - name: Compute IPA version
+        id: version
+        run: |
+          set -euo pipefail
+          SHORT_SHA="$(git rev-parse --short HEAD)"
+          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
+            LABEL="pr.${{ github.event.pull_request.number }}"
+          elif [ "${GITHUB_EVENT_NAME}" = "merge_group" ]; then
+            LABEL="merge.${GITHUB_RUN_NUMBER}"
+          else
+            LABEL="ci.${GITHUB_RUN_NUMBER}"
+          fi
+          VERSION="${APP_MARKETING_VERSION}-${LABEL}.${SHORT_SHA}"
+          echo "name=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "short-sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Build unsigned device app
+        id: build
+        run: |
+          set -euo pipefail
+          DERIVED_DATA="$RUNNER_TEMP/SubscriptionCalendarDevice"
+          xcodebuild build \
+            -project Demo/CalendarDemo.xcodeproj \
+            -scheme CalendarDemo \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$DERIVED_DATA" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+          APP_PATH="$DERIVED_DATA/Build/Products/Release-iphoneos/CalendarDemo.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "::error::Device app not found at $APP_PATH"
+            find "$DERIVED_DATA/Build/Products" -maxdepth 3 -type d -name '*.app' -print || true
+            exit 1
+          fi
+          echo "app-path=$APP_PATH" >> "$GITHUB_OUTPUT"
+
+      - name: Package unsigned IPA
+        id: package
+        env:
+          APP_PATH: ${{ steps.build.outputs.app-path }}
+          VERSION: ${{ steps.version.outputs.name }}
+        run: |
+          set -euo pipefail
+          STAGE="$RUNNER_TEMP/unsigned-ipa-stage"
+          rm -rf "$STAGE"
+          mkdir -p "$STAGE/Payload"
+          cp -R "$APP_PATH" "$STAGE/Payload/"
+
+          mkdir -p ios-ipa
+          IPA_PATH="ios-ipa/SubscriptionCalendar-${VERSION}-unsigned.ipa"
+          (cd "$STAGE" && zip -qr "$GITHUB_WORKSPACE/$IPA_PATH" Payload)
+
+          test -f "$IPA_PATH"
+          unzip -l "$IPA_PATH" | grep -q "Payload/CalendarDemo.app/CalendarDemo"
+          ls -lh "$IPA_PATH"
+          echo "ipa-path=$IPA_PATH" >> "$GITHUB_OUTPUT"
+
+      - name: Upload unsigned IPA
+        id: upload
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: SubscriptionCalendar-iOS-unsigned-${{ steps.version.outputs.name }}
+          path: ios-ipa/*.ipa
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+      - name: Summarize unsigned IPA
+        run: |
+          {
+            echo "## Unsigned iOS IPA"
+            echo
+            echo "Version \`${{ steps.version.outputs.name }}\`."
+            echo
+            echo "Download it from [this run's artifacts](${{ steps.upload.outputs.artifact-url }})."
+            echo
+            echo "This IPA is **not signed** because no Apple Developer membership/signing secrets are configured. It is useful for re-signing or inspection, but it will not install normally on a stock iPhone."
+          } >> "$GITHUB_STEP_SUMMARY"
+
   signed-ipa:
     name: Signed iOS IPA
     needs: signing-config

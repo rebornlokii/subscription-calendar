@@ -1,7 +1,29 @@
+# Gradle
+.gradle/
+build/
+
+# Android Studio / IntelliJ
+*.iml
+.idea/
+local.properties
+
+# Kotlin
+.kotlin/
+
+# Android / NDK
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Build outputs
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Signing (never commit real keys)
+*.jks
+*.keystore
+
+# OS
 .DS_Store
-.build/
-.swiftpm/
-DerivedData/
-xcuserdata/
-*.xcuserstate
-*.xcresult/

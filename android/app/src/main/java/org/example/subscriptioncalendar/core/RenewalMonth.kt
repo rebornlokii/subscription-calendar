@@ -60,8 +60,8 @@ class RenewalMonth(
     }
 
     /** Cents due on `date` (Swift `total(on:)` as Decimal; kept in cents). */
-    fun total(on date: LocalDate): Long =
-        grouped[date].orEmpty().sumOf { it.renewal.cents }
+    fun total(onDate: LocalDate): Long =
+        grouped[onDate].orEmpty().sumOf { it.renewal.cents }
 
     /** Swift extension in CalendarScreen.swift: caption under the total. */
     val caption: String

@@ -76,10 +76,10 @@ internal fun SubscriptionPageCurl(
             val side = 32.dp.toPx()
             val topPx = top.toPx()
             if (!faceReady) {
-                translate(Offset(side, topPx)) { drawLayer(face) }
+                translate(side, topPx) { drawLayer(face) }
                 return@Canvas
             }
-            translate(Offset(side, topPx)) {
+            translate(side, topPx) {
                 drawCurl(
                     progressValue = progress(),
                     pageW = pageWidth.toPx(),
@@ -114,17 +114,17 @@ private fun DrawScope.drawCurl(
 ) {
     val p = progressValue.coerceIn(0f, 1f)
     val lift = min(1f, p / 0.8f)
-    val fold = pageH * pow(1f - lift, 1.5f)
-    val tilt = -7f * min(1f, p * 8f) * pow(1f - p, 0.9f)
+    val fold = pageH * (1f - lift).pow(1.5f)
+    val tilt = -7f * min(1f, p * 8f) * (1f - p).pow(0.9f)
     val radius = min(44.dp.toPx(), fold * 0.7f) * min(1f, p * 7f)
     val reverse = max(0f, (p - 0.18f) / 0.82f)
     val height = min(166.dp.toPx(), pageH * 0.54f) *
-        pow(max(0.0, sin(PI * pow(reverse.toDouble(), 1.2))).toFloat(), 1.35f)
+        (max(0.0, sin(PI * reverse.toDouble().pow(1.2))).toFloat()).pow(1.35f)
     val width = pageW * (1f + 0.055f * sin(PI * p).toFloat())
     val curl = Curl(pageW, pageH, width, tilt, fold, face)
     val ringGap = 8.dp.toPx()
 
-    translate(Offset(pageW / 2f, fold)) {
+    translate(pageW / 2f, fold) {
         rotate(degrees = tilt, pivot = Offset.Zero) {
             drawFoldShadow(p, width)
             // Work in fold coordinates. Each strip maps an equal arc of paper
@@ -163,11 +163,9 @@ private fun DrawScope.drawFoldShadow(p: Float, width: Float) {
     val band = 12.dp.toPx()
     drawRect(
         brush = Brush.verticalGradient(
-            colorStops = listOf(
-                0f to Color.Transparent,
-                0.5f to Color.Black.copy(alpha = shadow),
-                1f to Color.Transparent,
-            ),
+            0f to Color.Transparent,
+            0.5f to Color.Black.copy(alpha = shadow),
+            1f to Color.Transparent,
             startY = -band,
             endY = band,
         ),
@@ -195,7 +193,7 @@ private fun DrawScope.strip(
             scale(scaleX = 1f, scaleY = scale, pivot = Offset.Zero)
             rotate(degrees = -curl.tilt, pivot = Offset.Zero)
         }) {
-            translate(Offset(-curl.pageW / 2f, -curl.fold)) {
+            translate(-curl.pageW / 2f, -curl.fold) {
                 drawLayer(curl.face)
             }
         }
@@ -205,7 +203,7 @@ private fun DrawScope.strip(
 /** Port of the nested `drawRings()`: the binding, drawn to cancel the tilt. */
 private fun DrawScope.drawRings(rings: GraphicsLayer, curl: Curl, ringGap: Float) {
     rotate(degrees = -curl.tilt, pivot = Offset.Zero) {
-        translate(Offset(-curl.pageW / 2f, -curl.fold - ringGap)) {
+        translate(-curl.pageW / 2f, -curl.fold - ringGap) {
             drawLayer(rings)
         }
     }
@@ -213,21 +211,22 @@ private fun DrawScope.drawRings(rings: GraphicsLayer, curl: Curl, ringGap: Float
 
 /** The reverse of the sheet: paper fill plus its lighting gradient. */
 private fun DrawScope.drawBackFace(height: Float, width: Float, reverse: Float, paper: Color) {
-    val rect = Rect(-width / 2f, -height, width / 2f, height + 0.5f)
     val corner = min(22.dp.toPx(), height / 2f)
-    val back = Path().apply { addRoundRect(rect, CornerRadius(22.dp.toPx(), corner)) }
-    drawPath(back, color = paper)
-    drawPath(
-        back,
+    val topLeft = Offset(-width / 2f, -height)
+    val size = Size(width, height * 2f + 0.5f)
+    val radius = CornerRadius(22.dp.toPx(), corner)
+    drawRoundRect(color = paper, topLeft = topLeft, size = size, cornerRadius = radius)
+    drawRoundRect(
         brush = Brush.verticalGradient(
-            colorStops = listOf(
-                0f to Color.Black.copy(alpha = 0.13f * reverse),
-                0.32f to Color.White.copy(alpha = 0.055f),
-                0.68f to Color.Black.copy(alpha = 0.04f),
-                1f to Color.Black.copy(alpha = 0.22f),
-            ),
+            0f to Color.Black.copy(alpha = 0.13f * reverse),
+            0.32f to Color.White.copy(alpha = 0.055f),
+            0.68f to Color.Black.copy(alpha = 0.04f),
+            1f to Color.Black.copy(alpha = 0.22f),
             startY = -height,
             endY = 0f,
         ),
+        topLeft = topLeft,
+        size = size,
+        cornerRadius = radius,
     )
 }

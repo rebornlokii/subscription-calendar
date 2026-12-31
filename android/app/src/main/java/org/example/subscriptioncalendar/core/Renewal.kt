@@ -16,7 +16,7 @@ enum class RenewalCadence(val rawName: String) {
     MONTHLY("monthly"),
     YEARLY("yearly");
 
-    val name: String get() = rawName.replaceFirstChar { it.uppercase() }
+    val displayName: String get() = rawName.replaceFirstChar { it.uppercase() }
 }
 
 /** Port of `RenewalKind` (build 8 category) in Renewal.swift. */
@@ -32,7 +32,7 @@ enum class RenewalKind(val rawName: String) {
     GAMES("games"),
     TRAVEL("travel");
 
-    val name: String get() = rawName.replaceFirstChar { it.uppercase() }
+    val displayName: String get() = rawName.replaceFirstChar { it.uppercase() }
 }
 
 /**

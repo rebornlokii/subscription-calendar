@@ -57,7 +57,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.hint
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -328,7 +327,6 @@ private fun Heading(
                 .clickable(role = Role.Button, onClick = onSummary)
                 .semantics {
                     contentDescription = "${month.caption}, ${Renewal.money(month.cents)}"
-                    hint = "View the full month and category totals"
                 }
                 .testTag("subscriptions.total"),
             horizontalAlignment = Alignment.CenterHorizontally,

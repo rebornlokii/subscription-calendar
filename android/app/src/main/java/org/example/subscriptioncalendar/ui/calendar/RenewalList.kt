@@ -28,7 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ChevronDown
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -292,7 +292,7 @@ private fun SortMenu(sort: RenewalOrder, onSortChange: (RenewalOrder) -> Unit) {
         ) {
             Text(sort.label, style = Type.semibold(13, -0.14f), color = colors.menuText)
             Icon(
-                imageVector = Icons.Filled.ChevronDown,
+                imageVector = Icons.Filled.KeyboardArrowDown,
                 contentDescription = null,
                 tint = colors.menuText,
                 modifier = Modifier.size(10.dp),

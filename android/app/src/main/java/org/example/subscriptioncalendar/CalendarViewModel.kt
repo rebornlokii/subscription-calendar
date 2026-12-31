@@ -77,7 +77,7 @@ class CalendarViewModel(sample: Boolean) : ViewModel() {
 
     /** Swift `draft(_:)`: a new, empty subscription starting on `date`. */
     fun draft(date: LocalDate): Renewal =
-        Renewal(name = "", cents = 0L, start = BillingDay.of(date), iconKey = "automatic")
+        Renewal(name = "", cents = 0L, start = BillingDay.of(date)).copy(iconKey = "automatic")
 }
 
 /** Sample data from SubscriptionCalendar.swift: nine fictional monthly subscriptions. */

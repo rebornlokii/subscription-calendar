@@ -344,7 +344,7 @@ private fun CategoryBreakdown(page: RenewalMonth) {
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 // Swift .accessibilityElement(children: .combine).
                 modifier = Modifier.clearAndSetSemantics {
-                    contentDescription = "${group.kind.name}, ${Renewal.money(group.cents)}"
+                    contentDescription = "${group.kind.displayName}, ${Renewal.money(group.cents)}"
                 },
             ) {
                 if (accessibilityText) {
@@ -385,7 +385,7 @@ private fun CategoryLabel(group: RenewalMonth.Group) {
             modifier = Modifier.size(17.dp),
         )
         Text(
-            text = group.kind.name,
+            text = group.kind.displayName,
             style = Type.medium(17),
             color = colors.ink,
         )
@@ -412,6 +412,7 @@ private fun CategoryBar(group: RenewalMonth.Group, total: Long) {
             .fillMaxWidth()
             .height(7.dp),
     ) {
+        val availableWidth = maxWidth
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -421,7 +422,7 @@ private fun CategoryBar(group: RenewalMonth.Group, total: Long) {
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
-                    .width((maxWidth * (group.cents.toFloat() / total.toFloat())).coerceAtLeast(6.dp))
+                    .width((availableWidth * (group.cents.toFloat() / total.toFloat())).coerceAtLeast(6.dp))
                     .fillMaxHeight()
                     .clip(CircleShape)
                     .background(colors.ink),

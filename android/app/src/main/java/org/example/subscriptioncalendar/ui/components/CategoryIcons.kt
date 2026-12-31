@@ -15,7 +15,7 @@ import androidx.compose.material.icons.filled.LocalShipping
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Newspaper
 import androidx.compose.material.icons.filled.People
-import androidx.compose.material.icons.filled.PlayRectangle
+import androidx.compose.material.icons.filled.SmartDisplay
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.Tram
@@ -36,7 +36,7 @@ val RenewalKind.symbol: ImageVector
         // music — SF "music.note"
         RenewalKind.MUSIC -> Icons.Filled.MusicNote
         // film — SF "play.rectangle"
-        RenewalKind.FILM -> Icons.Filled.PlayRectangle
+        RenewalKind.FILM -> Icons.Filled.SmartDisplay
         // books — SF "book.closed"
         RenewalKind.BOOKS -> Icons.AutoMirrored.Filled.MenuBook
         // fitness — SF "figure.run"
@@ -63,7 +63,7 @@ val SubscriptionCategory.symbol: ImageVector?
         // music — SF "music.note"
         SubscriptionCategory.MUSIC -> Icons.Filled.MusicNote
         // video — SF "play.rectangle.fill"
-        SubscriptionCategory.VIDEO -> Icons.Filled.PlayRectangle
+        SubscriptionCategory.VIDEO -> Icons.Filled.SmartDisplay
         // gaming — SF "gamecontroller.fill"
         SubscriptionCategory.GAMING -> Icons.Filled.SportsEsports
         // reading — SF "book.fill"

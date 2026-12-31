@@ -68,7 +68,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.hint
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
@@ -546,7 +545,6 @@ private fun MonthTitleButton(
                 contentDescription =
                     "${page.first.format(page.config.formatters.monthWide)} ${page.first.year}"
                 heading()
-                hint = "Return to the current month"
             }
             .testTag("subscriptions.month"),
         contentAlignment = Alignment.Center,
@@ -667,12 +665,8 @@ private fun DayCell(
                 contentDescription = date.format(page.config.formatters.weekdayMonthDay)
                 stateDescription = (
                     if (today) listOf("Today") else emptyList()
-                    ) + renewals.map { "${it.renewal.name}, ${Renewal.money(it.renewal.cents)}" }
-                hint = if (renewals.isEmpty()) {
-                    "Add a subscription on this date"
-                } else {
-                    "View subscriptions on this date"
-                }
+                    ) .plus(renewals.map { "${it.renewal.name}, ${Renewal.money(it.renewal.cents)}" })
+                    .joinToString(", ")
             }
             .testTag("subscriptions.day.$number")
     }

@@ -30,7 +30,7 @@ import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ChevronDown
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Eco
@@ -98,6 +98,7 @@ import org.example.subscriptioncalendar.core.RenewalCadence
 import org.example.subscriptioncalendar.core.SubscriptionCategory
 import org.example.subscriptioncalendar.core.SubscriptionMerchant
 import org.example.subscriptioncalendar.core.SubscriptionReview
+import org.example.subscriptioncalendar.core.savedIcon
 import org.example.subscriptioncalendar.data.RenewalStore
 import org.example.subscriptioncalendar.ui.components.SheetBar
 import org.example.subscriptioncalendar.ui.components.SubscriptionIcon
@@ -282,7 +283,7 @@ fun SubscriptionEditor(
                         .padding(horizontal = 20.dp)
                         .padding(top = 16.dp, bottom = 32.dp)
                         .widthIn(max = 560.dp)
-                        .align(Alignment.CenterHorizontally),
+                        .align(Alignment.TopCenter),
                     verticalArrangement = Arrangement.spacedBy(18.dp),
                 ) {
                     // The identity card: icon, name and price.
@@ -568,7 +569,7 @@ private fun IconPicker(
                     )
                 }
                 Icon(
-                    Icons.Filled.ChevronDown,
+                    Icons.Filled.KeyboardArrowDown,
                     contentDescription = null,
                     modifier = Modifier.size(13.dp),
                     tint = colors.detail,
@@ -636,7 +637,7 @@ private fun NameField(
             capitalization = KeyboardCapitalization.Words,
             imeAction = ImeAction.Next,
         ),
-        keyboardActions = KeyboardActions(onNext = onNext),
+        keyboardActions = KeyboardActions(onNext = { onNext() }),
         cursorBrush = SolidColor(colors.ink),
         decorationBox = { inner ->
             Box(Modifier.heightIn(min = 44.dp), contentAlignment = Alignment.CenterStart) {
@@ -703,7 +704,7 @@ private fun PriceSection(
                     keyboardType = KeyboardType.Decimal,
                     imeAction = ImeAction.Done,
                 ),
-                keyboardActions = KeyboardActions(onDone = onDone),
+                keyboardActions = KeyboardActions(onDone = { onDone() }),
                 singleLine = true,
                 cursorBrush = SolidColor(colors.ink),
                 decorationBox = { inner ->
@@ -847,7 +848,7 @@ private fun FrequencyMenu(
 
     Box {
         Text(
-            frequency.name,
+            frequency.displayName,
             style = Type.medium(16),
             color = colors.ink,
             modifier = Modifier
@@ -862,7 +863,7 @@ private fun FrequencyMenu(
         ) {
             RenewalCadence.entries.forEach { cadence ->
                 DropdownMenuItem(
-                    text = { Text(cadence.name, style = Type.regular(17), color = colors.ink) },
+                    text = { Text(cadence.displayName, style = Type.regular(17), color = colors.ink) },
                     trailingIcon = {
                         if (cadence == frequency) {
                             Icon(Icons.Filled.Check, contentDescription = null, tint = colors.ink)

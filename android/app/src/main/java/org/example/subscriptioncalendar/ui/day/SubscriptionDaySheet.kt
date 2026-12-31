@@ -188,7 +188,7 @@ private fun DayList(
                         .fillMaxWidth()
                         .testTag("subscriptions.schedule")
                         .semantics {
-                            contentDescription = "${item.renewal.name}, ${item.renewal.cadence.name}, " +
+                            contentDescription = "${item.renewal.name}, ${item.renewal.cadence.displayName}, " +
                                 Renewal.money(item.renewal.cents, month.config.locale)
                         },
                 ) {
@@ -202,7 +202,7 @@ private fun DayList(
                     ) {
                         SubscriptionRowLabel(
                             plan = item.renewal,
-                            detail = item.renewal.cadence.name,
+                            detail = item.renewal.cadence.displayName,
                             review = review,
                             modifier = Modifier.weight(1f),
                         )

@@ -91,7 +91,7 @@ class RenewalMonthTests {
         val page = RenewalMonth(date = today, today = today, config = calendar, plans = items)
         assertEquals(3, page.events.size)
         assertEquals(1749L, page.cents)
-        assertEquals(1749L, page.total(on = today))
+        assertEquals(1749L, page.total(today))
         assertEquals(2, page.grouped[today]!!.size)
     }
 

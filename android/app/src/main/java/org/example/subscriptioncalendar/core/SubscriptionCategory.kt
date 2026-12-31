@@ -45,8 +45,10 @@ enum class SubscriptionCategory(val rawName: String, val label: String) {
 
 /** Keep the build 8 category for older calendars (Swift `savedIcon`). */
 val Renewal.savedIcon: SubscriptionCategory?
-    get() = SubscriptionCategory.fromRaw(iconKey)
-        ?: when (kind) {
+    get() = if (iconKey != null) {
+        SubscriptionCategory.fromRaw(iconKey)
+    } else {
+        when (kind) {
             RenewalKind.MUSIC -> SubscriptionCategory.MUSIC
             RenewalKind.FILM -> SubscriptionCategory.VIDEO
             RenewalKind.BOOKS -> SubscriptionCategory.READING
@@ -58,6 +60,7 @@ val Renewal.savedIcon: SubscriptionCategory?
             RenewalKind.TRAVEL -> SubscriptionCategory.TRAVEL
             RenewalKind.MEMBERSHIP -> SubscriptionCategory.MEMBERSHIP
         }
+    }
 
 /**
  * Port of `SubscriptionMerchant`: the cleaned, lowercased service name used
@@ -104,7 +107,8 @@ class SubscriptionMerchant(label: String) {
         // collapses whitespace and lowercases.
         private val PHONE = Regex("""\b(?:1[ .\-]?)?\(?[0-9]{3}\)?[ .\-][0-9]{3}[ .\-][0-9]{4}\b""")
         private val DIGIT_RUN = Regex("""[0-9]{4,}""")
-        private val WHITESPACE = Regex("""[\s   ]+""")
+        private val WHITESPACE = Regex("""[\s
+   ]+""")
         private val NON_LETTER = Regex("""[^\p{L}]+""")
         private val EDGE_CHARS = """ #*-/"""
 

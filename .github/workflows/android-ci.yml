@@ -41,18 +41,81 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6.2.0
 
-      - name: Build debug and release APKs
-        run: ./gradlew :app:assembleDebug :app:assembleRelease --stacktrace
+      - name: Compute APK version
+        id: version
+        run: |
+          set -euo pipefail
+          BASE_VERSION="$(grep '^APP_VERSION_NAME=' gradle.properties | cut -d= -f2)"
+          BASE_CODE="$(grep '^APP_VERSION_CODE=' gradle.properties | cut -d= -f2)"
+          SHORT_SHA="$(git rev-parse --short HEAD)"
+
+          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
+            LABEL="pr.${{ github.event.pull_request.number }}"
+          elif [ "${GITHUB_EVENT_NAME}" = "merge_group" ]; then
+            LABEL="merge.${GITHUB_RUN_NUMBER}"
+          else
+            LABEL="ci.${GITHUB_RUN_NUMBER}"
+          fi
+
+          VERSION="${BASE_VERSION}-${LABEL}.${SHORT_SHA}"
+          echo "name=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "code=${BASE_CODE}" >> "$GITHUB_OUTPUT"
+          echo "short-sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "artifact-name=SubscriptionCalendar-${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Build release split APKs
+        run: >
+          ./gradlew :app:assembleRelease
+          --stacktrace
+          -Psc.enableAbiSplits=true
+          -PAPP_VERSION_NAME=${{ steps.version.outputs.name }}
+          -PAPP_VERSION_CODE=${{ steps.version.outputs.code }}
+
+      - name: Verify and rename split APKs
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS_VERSION="$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
+          mkdir -p ci-apks
+
+          for ABI in arm64-v8a armeabi-v7a; do
+            APK="app/build/outputs/apk/release/app-${ABI}-release.apk"
+            if [ ! -f "$APK" ]; then
+              echo "::error::Expected APK not found: $APK"
+              find app/build/outputs/apk -type f -name '*.apk' || true
+              exit 1
+            fi
+
+            "$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/aapt2" dump badging "$APK" >/dev/null
+            "$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION/apksigner" verify --verbose "$APK"
+            cp "$APK" "ci-apks/SubscriptionCalendar-${{ steps.version.outputs.name }}-${ABI}.apk"
+          done
+
+          ls -lh ci-apks
 
       - name: Upload APK artifacts
+        id: upload
         uses: actions/upload-artifact@v7.0.1
         with:
-          name: subscription-calendar-apk-${{ github.run_id }}
-          path: |
-            android/app/build/outputs/apk/debug/*.apk
-            android/app/build/outputs/apk/release/*.apk
+          name: ${{ steps.version.outputs.artifact-name }}
+          path: android/ci-apks/*.apk
           if-no-files-found: error
+          compression-level: 0
           retention-days: 14
+
+      - name: Summarize APKs
+        run: |
+          {
+            echo "## Android test APKs"
+            echo
+            echo "Version \`${{ steps.version.outputs.name }}\` built from \`${{ steps.version.outputs.short-sha }}\`."
+            echo
+            echo "Download the artifact from [this run's artifacts](${{ steps.upload.outputs.artifact-url }}), unzip it, and install:"
+            echo
+            echo "- \`arm64-v8a\` for modern Android phones (most devices from the last several years)."
+            echo "- \`armeabi-v7a\` for older 32-bit ARM devices."
+            echo
+            echo "The release APK is signed with the repository's debug key for testing. Artifacts expire after 14 days."
+          } >> "$GITHUB_STEP_SUMMARY"
 
   unit-tests:
     name: Unit tests
@@ -81,7 +144,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7.0.1
         with:
-          name: subscription-calendar-unit-tests-${{ github.run_id }}
+          name: SubscriptionCalendar-unit-tests-${{ github.run_id }}
           path: android/app/build/reports/tests/testDebugUnitTest
           if-no-files-found: ignore
           retention-days: 14

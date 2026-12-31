@@ -3,6 +3,12 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// CI enables ABI split APKs (arm64-v8a + armeabi-v7a), like Meloa's PR build.
+// Local builds keep one universal APK unless the property is set to true.
+val enableAbiSplits = providers.gradleProperty("sc.enableAbiSplits")
+    .getOrElse("false")
+    .toBoolean()
+
 android {
     namespace = "org.example.subscriptioncalendar"
     // 37.1: required by the vendored :glass module (Compose 1.13 era APIs).
@@ -16,8 +22,8 @@ android {
         applicationId = "org.example.subscriptioncalendar"
         minSdk = 34 // The AGSL glass engine requires Android 14 (API 34).
         targetSdk = 37
-        versionCode = 13
-        versionName = "2.0.1"
+        versionCode = (project.findProperty("APP_VERSION_CODE") as? String)?.toIntOrNull() ?: 13
+        versionName = (project.findProperty("APP_VERSION_NAME") as? String)?.takeIf { it.isNotBlank() } ?: "2.0.1"
     }
 
     buildTypes {
@@ -32,6 +38,17 @@ android {
             )
         }
     }
+    splits {
+        abi {
+            isEnable = enableAbiSplits
+            reset()
+            if (enableAbiSplits) {
+                include("arm64-v8a", "armeabi-v7a")
+                isUniversalApk = false
+            }
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11

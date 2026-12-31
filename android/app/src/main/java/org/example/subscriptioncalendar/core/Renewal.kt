@@ -43,7 +43,7 @@ enum class RenewalKind(val rawName: String) {
 data class Renewal(
     val id: java.util.UUID,
     val name: String,
-    val cents: Int,
+    val cents: Long,
     val start: BillingDay,
     val cadence: RenewalCadence,
     val kind: RenewalKind,
@@ -52,7 +52,7 @@ data class Renewal(
 ) {
     constructor(
         name: String,
-        cents: Int,
+        cents: Long,
         start: BillingDay,
         cadence: RenewalCadence = RenewalCadence.MONTHLY,
         kind: RenewalKind = RenewalKind.MEMBERSHIP,
@@ -62,7 +62,7 @@ data class Renewal(
     val price: BigDecimal get() = BigDecimal.valueOf(cents.toLong(), 2)
 
     val valid: Boolean
-        get() = start.date() != null && cleanName(name) == name && cents in 1..9_999_999_999
+        get() = start.date() != null && cleanName(name) == name && cents in 1L..9_999_999_999L
 
     /**
      * The dates this renewal falls due within `[monthStart, end)`. Port of
@@ -102,7 +102,7 @@ data class Renewal(
         }
 
         /** Accept the local decimal separator, never a partially parsed amount. */
-        fun parseCents(input: String, locale: Locale = Locale.getDefault()): Int? {
+        fun parseCents(input: String, locale: Locale = Locale.getDefault()): Long? {
             val separator = DecimalFormatSymbols.getInstance(locale).decimalSeparator.toString()
             val amount = input.trim().replace(separator, ".")
             val parts = amount.split(".")
@@ -110,25 +110,25 @@ data class Renewal(
             val fraction = if (parts.size == 2) parts[1] else ""
             if (fraction.length > 2) return null
             val digits = parts[0] + fraction + "0".repeat(2 - fraction.length)
-            var cents = 0
+            var cents = 0L
             for (c in digits) {
                 if (!c.isDigit()) return null
                 val n = Character.getNumericValue(c)
                 if (n !in 0..9) return null
-                cents = cents * 10 + n
+                cents = cents * 10 + n.toLong()
             }
-            return if (cents > 0) cents else null
+            return if (cents > 0L) cents else null
         }
 
         /** Swift `money(_:locale:)`: exact cents formatted as USD in `locale`. */
-        fun money(cents: Int, locale: Locale = Locale.getDefault()): String {
+        fun money(cents: Long, locale: Locale = Locale.getDefault()): String {
             val format = NumberFormat.getCurrencyInstance(locale)
             format.currency = Currency.getInstance("USD")
             return format.format(BigDecimal.valueOf(cents.toLong(), 2))
         }
 
         /** Initial editor amount: `.number.grouping(.never).precision(.fractionLength(2))`. */
-        fun amountText(cents: Int, locale: Locale = Locale.getDefault()): String {
+        fun amountText(cents: Long, locale: Locale = Locale.getDefault()): String {
             val format = DecimalFormat.getNumberInstance(locale).apply {
                 isGroupingUsed = false
                 minimumFractionDigits = 2

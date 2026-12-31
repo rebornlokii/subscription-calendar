@@ -8,7 +8,6 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -76,11 +75,12 @@ fun AutoShrinkText(
     modifier: Modifier = Modifier,
     maxLines: Int = 1,
 ) {
-    BoxWithConstraints(modifier.then(Modifier.widthIn(max = maxWidth))) {
+    BoxWithConstraints(modifier) {
         val textMeasurer = rememberTextMeasurer()
         val density = LocalDensity.current
-        val scale = remember(text, style, maxWidth, density) {
-            val widthPx = with(density) { maxWidth.toPx() }
+        val availableWidth = maxWidth
+        val scale = remember(text, style, availableWidth, density) {
+            val widthPx = with(density) { availableWidth.toPx() }
             val measured: TextLayoutResult = textMeasurer.measure(AnnotatedString(text), style)
             if (measured.size.width <= widthPx) 1f else max(minScale, widthPx / measured.size.width)
         }

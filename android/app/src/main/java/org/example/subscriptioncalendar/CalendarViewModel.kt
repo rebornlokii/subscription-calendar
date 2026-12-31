@@ -77,7 +77,7 @@ class CalendarViewModel(sample: Boolean) : ViewModel() {
 
     /** Swift `draft(_:)`: a new, empty subscription starting on `date`. */
     fun draft(date: LocalDate): Renewal =
-        Renewal(name = "", cents = 0, start = BillingDay.of(date), iconKey = "automatic")
+        Renewal(name = "", cents = 0L, start = BillingDay.of(date), iconKey = "automatic")
 }
 
 /** Sample data from SubscriptionCalendar.swift: nine fictional monthly subscriptions. */
@@ -86,17 +86,17 @@ object Sample {
 
     val plans: List<Renewal>
         get() {
-            data class Entry(val number: Int, val name: String, val cents: Int, val kind: RenewalKind)
+            data class Entry(val number: Int, val name: String, val cents: Long, val kind: RenewalKind)
             val entries = listOf(
-                Entry(2, "Pool pass", 2800, RenewalKind.FITNESS),
-                Entry(5, "Music lessons", 1800, RenewalKind.MUSIC),
-                Entry(9, "Cloud backup", 349, RenewalKind.CLOUD),
-                Entry(12, "Film club", 999, RenewalKind.FILM),
-                Entry(12, "Book circle", 750, RenewalKind.BOOKS),
-                Entry(12, "Studio tools", 1400, RenewalKind.TOOLS),
-                Entry(18, "Yoga class", 1600, RenewalKind.FITNESS),
-                Entry(22, "Piano practice", 899, RenewalKind.MUSIC),
-                Entry(27, "Photo storage", 450, RenewalKind.CLOUD),
+                Entry(2, "Pool pass", 2800L, RenewalKind.FITNESS),
+                Entry(5, "Music lessons", 1800L, RenewalKind.MUSIC),
+                Entry(9, "Cloud backup", 349L, RenewalKind.CLOUD),
+                Entry(12, "Film club", 999L, RenewalKind.FILM),
+                Entry(12, "Book circle", 750L, RenewalKind.BOOKS),
+                Entry(12, "Studio tools", 1400L, RenewalKind.TOOLS),
+                Entry(18, "Yoga class", 1600L, RenewalKind.FITNESS),
+                Entry(22, "Piano practice", 899L, RenewalKind.MUSIC),
+                Entry(27, "Photo storage", 450L, RenewalKind.CLOUD),
             )
             return entries.map { (number, name, cents, kind) ->
                 Renewal(name = name, cents = cents, start = day(2026, 11, number), kind = kind)

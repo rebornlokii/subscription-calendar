@@ -39,7 +39,7 @@ class RenewalMonth(
     val past: Boolean get() = end <= today
 
     /** Sum of the outstanding occurrences, in cents. */
-    val cents: Int get() = outstanding.sumOf { it.renewal.cents }
+    val cents: Long get() = outstanding.sumOf { it.renewal.cents }
 
     /** Where a new subscription starts (Swift `defaultStart`). */
     val defaultStart: LocalDate get() = if (current) today else first
@@ -60,7 +60,7 @@ class RenewalMonth(
     }
 
     /** Cents due on `date` (Swift `total(on:)` as Decimal; kept in cents). */
-    fun total(on date: LocalDate): Int =
+    fun total(on date: LocalDate): Long =
         grouped[date].orEmpty().sumOf { it.renewal.cents }
 
     /** Swift extension in CalendarScreen.swift: caption under the total. */
@@ -83,10 +83,10 @@ class RenewalMonth(
         }
 
     /** Swift `fullAmount`: every scheduled occurrence, past ones included. */
-    val fullAmount: Int get() = events.sumOf { it.renewal.cents }
+    val fullAmount: Long get() = events.sumOf { it.renewal.cents }
 
     /** A category's share of the month (Swift `Group` in MonthDetail.swift). */
-    data class Group(val kind: RenewalKind, val cents: Int, val count: Int)
+    data class Group(val kind: RenewalKind, val cents: Long, val count: Int)
 
     /** Categories sorted by cents descending, ties by raw value (Swift `groups`). */
     val groups: List<Group>

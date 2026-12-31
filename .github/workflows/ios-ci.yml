@@ -1,0 +1,294 @@
+name: iOS CI
+
+on:
+  push:
+    paths:
+      - "Demo/**"
+      - "Sources/**"
+      - "Tests/**"
+      - "Package.swift"
+      - ".github/workflows/ios-ci.yml"
+  pull_request:
+    paths:
+      - "Demo/**"
+      - "Sources/**"
+      - "Tests/**"
+      - "Package.swift"
+      - ".github/workflows/ios-ci.yml"
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  APP_MARKETING_VERSION: "2.0.1"
+  APP_BUILD_NUMBER: "13"
+
+jobs:
+  signing-config:
+    name: Signing configuration
+    runs-on: ubuntu-latest
+    outputs:
+      enabled: ${{ steps.check.outputs.enabled }}
+    steps:
+      - name: Check signing secrets
+        id: check
+        env:
+          CERTIFICATE_P12_BASE64: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          PROVISIONING_PROFILE_BASE64: ${{ secrets.APPLE_PROVISIONING_PROFILE_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -n "$CERTIFICATE_P12_BASE64" ] && \
+             [ -n "$CERTIFICATE_PASSWORD" ] && \
+             [ -n "$PROVISIONING_PROFILE_BASE64" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Apple signing secrets are not configured; the signed IPA job will be skipped. The simulator build still verifies compilation."
+          fi
+
+  simulator-build:
+    name: iOS simulator build
+    runs-on: macos-26
+    timeout-minutes: 35
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Select Xcode
+        run: |
+          set -euo pipefail
+          if [ -d /Applications/Xcode_26.6.app ]; then
+            sudo xcode-select -s /Applications/Xcode_26.6.app/Contents/Developer
+          fi
+          xcodebuild -version
+          swift --version
+
+      - name: Build app and UI tests for simulator
+        run: >
+          xcodebuild build-for-testing
+          -project Demo/CalendarDemo.xcodeproj
+          -scheme CalendarDemo
+          -configuration Debug
+          -destination 'generic/platform=iOS Simulator'
+          -derivedDataPath "$RUNNER_TEMP/SubscriptionCalendarDerivedData"
+          CODE_SIGNING_ALLOWED=NO
+          CODE_SIGNING_REQUIRED=NO
+          CODE_SIGN_IDENTITY=""
+
+  signed-ipa:
+    name: Signed iOS IPA
+    needs: signing-config
+    if: needs.signing-config.outputs.enabled == 'true'
+    runs-on: macos-26
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Select Xcode
+        run: |
+          set -euo pipefail
+          if [ -d /Applications/Xcode_26.6.app ]; then
+            sudo xcode-select -s /Applications/Xcode_26.6.app/Contents/Developer
+          fi
+          xcodebuild -version
+
+      - name: Compute IPA version
+        id: version
+        run: |
+          set -euo pipefail
+          SHORT_SHA="$(git rev-parse --short HEAD)"
+          if [ "${GITHUB_EVENT_NAME}" = "pull_request" ]; then
+            LABEL="pr.${{ github.event.pull_request.number }}"
+          elif [ "${GITHUB_EVENT_NAME}" = "merge_group" ]; then
+            LABEL="merge.${GITHUB_RUN_NUMBER}"
+          else
+            LABEL="ci.${GITHUB_RUN_NUMBER}"
+          fi
+          VERSION="${APP_MARKETING_VERSION}-${LABEL}.${SHORT_SHA}"
+          echo "name=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "short-sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Import certificate and provisioning profile
+        id: signing
+        env:
+          P12_BASE64: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          PROFILE_BASE64: ${{ secrets.APPLE_PROVISIONING_PROFILE_BASE64 }}
+          TEAM_ID_OVERRIDE: ${{ secrets.APPLE_TEAM_ID }}
+          IDENTITY_OVERRIDE: ${{ secrets.APPLE_CODE_SIGN_IDENTITY }}
+        run: |
+          set -euo pipefail
+          WORK="$RUNNER_TEMP/ios-signing"
+          mkdir -p "$WORK"
+          KEYCHAIN="$WORK/signing.keychain-db"
+          P12="$WORK/certificate.p12"
+          PROFILE="$WORK/profile.mobileprovision"
+          PROFILE_PLIST="$WORK/profile.plist"
+
+          printf '%s' "$P12_BASE64" | tr -d '\r\n ' | base64 -D -o "$P12"
+          printf '%s' "$PROFILE_BASE64" | tr -d '\r\n ' | base64 -D -o "$PROFILE"
+
+          KEYCHAIN_PASSWORD="$(openssl rand -hex 24)"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$P12" -P "$P12_PASSWORD" -A -k "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
+
+          security cms -D -i "$PROFILE" > "$PROFILE_PLIST"
+          PROFILE_UUID="$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$PROFILE_PLIST")"
+          PROFILE_NAME="$(/usr/libexec/PlistBuddy -c 'Print :Name' "$PROFILE_PLIST")"
+          PROFILE_TEAM="$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$PROFILE_PLIST")"
+          TEAM_ID="${TEAM_ID_OVERRIDE:-$PROFILE_TEAM}"
+
+          GET_TASK_ALLOW="$(/usr/libexec/PlistBuddy -c 'Print :Entitlements:get-task-allow' "$PROFILE_PLIST" 2>/dev/null || true)"
+          ALL_DEVICES="$(/usr/libexec/PlistBuddy -c 'Print :ProvisionsAllDevices' "$PROFILE_PLIST" 2>/dev/null || true)"
+          DEVICES="$(/usr/libexec/PlistBuddy -c 'Print :ProvisionedDevices' "$PROFILE_PLIST" 2>/dev/null || true)"
+
+          if [ -n "$IDENTITY_OVERRIDE" ]; then
+            IDENTITY="$IDENTITY_OVERRIDE"
+          elif [ "$GET_TASK_ALLOW" = "true" ]; then
+            IDENTITY="Apple Development"
+          else
+            IDENTITY="Apple Distribution"
+          fi
+
+          if [ "$ALL_DEVICES" = "true" ]; then
+            EXPORT_METHOD="enterprise"
+          elif [ "$GET_TASK_ALLOW" = "true" ]; then
+            EXPORT_METHOD="development"
+          elif [ -n "$DEVICES" ]; then
+            EXPORT_METHOD="ad-hoc"
+          else
+            EXPORT_METHOD="app-store"
+          fi
+
+          PROFILE_DIR="$HOME/Library/MobileDevice/Provisioning Profiles"
+          mkdir -p "$PROFILE_DIR"
+          cp "$PROFILE" "$PROFILE_DIR/$PROFILE_UUID.mobileprovision"
+
+          echo "keychain=$KEYCHAIN" >> "$GITHUB_OUTPUT"
+          echo "profile-name=$PROFILE_NAME" >> "$GITHUB_OUTPUT"
+          echo "team-id=$TEAM_ID" >> "$GITHUB_OUTPUT"
+          echo "identity=$IDENTITY" >> "$GITHUB_OUTPUT"
+          echo "export-method=$EXPORT_METHOD" >> "$GITHUB_OUTPUT"
+
+      - name: Archive signed app
+        env:
+          TEAM_ID: ${{ steps.signing.outputs.team-id }}
+          IDENTITY: ${{ steps.signing.outputs.identity }}
+          PROFILE_NAME: ${{ steps.signing.outputs.profile-name }}
+        run: |
+          set -euo pipefail
+          xcodebuild archive \
+            -project Demo/CalendarDemo.xcodeproj \
+            -scheme CalendarDemo \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/SubscriptionCalendar.xcarchive" \
+            DEVELOPMENT_TEAM="$TEAM_ID" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="$IDENTITY" \
+            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" \
+            MARKETING_VERSION="$APP_MARKETING_VERSION" \
+            CURRENT_PROJECT_VERSION="$APP_BUILD_NUMBER"
+
+      - name: Export signed IPA
+        id: export
+        env:
+          TEAM_ID: ${{ steps.signing.outputs.team-id }}
+          PROFILE_NAME: ${{ steps.signing.outputs.profile-name }}
+          EXPORT_METHOD: ${{ steps.signing.outputs.export-method }}
+        run: |
+          set -euo pipefail
+          ARCHIVE="$RUNNER_TEMP/SubscriptionCalendar.xcarchive"
+          EXPORT_DIR="$RUNNER_TEMP/ipa-export"
+          EXPORT_PLIST="$RUNNER_TEMP/ExportOptions.plist"
+          mkdir -p "$EXPORT_DIR"
+
+          cat > "$EXPORT_PLIST" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>${EXPORT_METHOD}</string>
+            <key>teamID</key>
+            <string>${TEAM_ID}</string>
+            <key>signingStyle</key>
+            <string>manual</string>
+            <key>stripSwiftSymbols</key>
+            <true/>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>org.example.SubscriptionCalendar.Demo</key>
+              <string>${PROFILE_NAME}</string>
+            </dict>
+          </dict>
+          </plist>
+          EOF
+
+          xcodebuild -exportArchive \
+            -archivePath "$ARCHIVE" \
+            -exportPath "$EXPORT_DIR" \
+            -exportOptionsPlist "$EXPORT_PLIST"
+
+          IPA_PATH="$(find "$EXPORT_DIR" -maxdepth 1 -name '*.ipa' -print -quit)"
+          if [ -z "$IPA_PATH" ]; then
+            echo "::error::xcodebuild export did not produce an IPA"
+            find "$EXPORT_DIR" -maxdepth 2 -type f -print
+            exit 1
+          fi
+
+          mkdir -p ios-ipa
+          IPA_NAME="SubscriptionCalendar-${{ steps.version.outputs.name }}.ipa"
+          cp "$IPA_PATH" "ios-ipa/$IPA_NAME"
+          echo "ipa-path=ios-ipa/$IPA_NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Verify IPA signature
+        run: |
+          set -euo pipefail
+          IPA="${{ steps.export.outputs.ipa-path }}"
+          VERIFY_DIR="$RUNNER_TEMP/ipa-verify"
+          mkdir -p "$VERIFY_DIR"
+          unzip -q "$IPA" -d "$VERIFY_DIR"
+          APP_PATH="$(find "$VERIFY_DIR/Payload" -maxdepth 1 -name '*.app' -print -quit)"
+          test -n "$APP_PATH"
+          test -f "$APP_PATH/embedded.mobileprovision"
+          codesign --verify --deep --strict --verbose=2 "$APP_PATH"
+          echo "Signature information:"
+          codesign -dv --verbose=4 "$APP_PATH" 2>&1 | grep -E "Identifier=|TeamIdentifier=|Authority=" || true
+          ls -lh "$IPA"
+
+      - name: Upload signed IPA
+        id: upload
+        uses: actions/upload-artifact@v7.0.1
+        with:
+          name: SubscriptionCalendar-iOS-${{ steps.version.outputs.name }}
+          path: ios-ipa/*.ipa
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+
+      - name: Summarize signed IPA
+        run: |
+          {
+            echo "## Signed iOS IPA"
+            echo
+            echo "Version \`${{ steps.version.outputs.name }}\`."
+            echo
+            echo "Export method: \`${{ steps.signing.outputs.export-method }}\`; signing identity: \`${{ steps.signing.outputs.identity }}\`."
+            echo
+            echo "Download the IPA from [this run's artifacts](${{ steps.upload.outputs.artifact-url }}). It is signed with the repository's configured Apple certificate and provisioning profile."
+          } >> "$GITHUB_STEP_SUMMARY"
